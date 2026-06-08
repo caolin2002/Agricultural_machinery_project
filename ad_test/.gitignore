@@ -1,0 +1,18 @@
+# Python 虚拟环境
+.venv/
+venv/
+
+# Django 相关
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+db.sqlite3
+media/
+static/
+
+# IDE 和系统文件
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

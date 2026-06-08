@@ -1,0 +1,1389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FIMS - 农机作业数据处理与分析系统</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--border:#21262d;--accent:#58a6ff;--accent2:#3fb950;--accent3:#f78166;--accent4:#ffa657;--text:#e6edf3;--muted:#8b949e;--card:#1c2128;--hover:#262d36;font-family:'Noto Sans SC',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#header{height:56px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 20px;flex-shrink:0;z-index:100}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo-text{font-size:16px;font-weight:700}.logo-sub{font-size:11px;color:var(--muted)}
+#header-right{display:flex;align-items:center;gap:12px}
+.user-badge{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--card);border-radius:20px;border:1px solid var(--border)}
+.user-avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--accent),#7c6ff7);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.role-tag{font-size:11px;padding:2px 7px;border-radius:10px;background:rgba(63,185,80,.15);color:var(--accent2);border:1px solid rgba(63,185,80,.3)}
+.logout-btn{font-size:13px;color:var(--muted);cursor:pointer;padding:6px 10px;border-radius:6px;border:1px solid transparent}
+.logout-btn:hover{background:var(--hover);border-color:var(--border)}
+#body{display:flex;flex:1;overflow:hidden}
+#sidebar{width:260px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+.sidebar-section{padding:12px 0;border-bottom:1px solid var(--border)}
+.sidebar-label{padding:0 16px 6px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em}
+.nav-item{display:flex;align-items:center;gap:10px;padding:9px 16px;cursor:pointer;color:var(--muted);font-size:13px;transition:all .15s;border-left:3px solid transparent}
+.nav-item:hover{background:var(--hover);color:var(--text)}
+.nav-item.active{background:rgba(88,166,255,.08);color:var(--accent);border-left-color:var(--accent)}
+.nav-item .icon{font-size:16px;width:20px;text-align:center}
+.field-list{overflow-y:auto;flex:1}
+.field-item{display:flex;align-items:center;gap:8px;padding:8px 16px;cursor:pointer;font-size:12px;color:var(--muted);transition:all .15s}
+.field-item:hover{background:var(--hover);color:var(--text)}
+.field-item.active{background:rgba(88,166,255,.1);color:var(--accent)}
+.field-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.field-info{flex:1}.field-name{font-weight:500}.field-pts{font-size:11px;color:var(--muted);margin-top:1px}
+.field-rate{font-size:11px;font-family:'JetBrains Mono',monospace}
+#main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+#toolbar{height:44px;background:var(--panel);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;padding:0 12px;flex-shrink:0;flex-wrap:nowrap}
+.tool-btn{display:flex;align-items:center;gap:4px;padding:5px 9px;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:12px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.tool-btn:hover{background:var(--hover);color:var(--text);border-color:var(--accent)}
+.tool-btn.active{background:rgba(88,166,255,.1);color:var(--accent);border-color:var(--accent)}
+.tool-sep{width:1px;height:20px;background:var(--border);margin:0 2px;flex-shrink:0}
+.tool-search{display:flex;align-items:center;gap:6px;margin-left:auto}
+.tool-search input{background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:5px 10px;font-size:12px;width:160px}
+.tool-search input:focus{outline:none;border-color:var(--accent)}
+.search-clear{cursor:pointer;color:var(--muted);font-size:14px;padding:2px 6px;border-radius:4px;display:none}
+.search-clear:hover{color:var(--accent3)}
+#content{flex:1;display:flex;overflow:hidden;position:relative}
+#map{height:100%;width:100%}
+#right-panel{width:290px;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0}
+.rp-header{padding:12px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+.rp-close{color:var(--muted);font-size:14px;cursor:pointer;padding:2px 6px;border-radius:4px}
+.rp-close:hover{background:var(--hover);color:var(--accent3)}
+.rp-tabs{display:flex;border-bottom:1px solid var(--border)}
+.rp-tab{flex:1;padding:8px;text-align:center;font-size:12px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.rp-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.rp-content{flex:1;overflow-y:auto;padding:12px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px}
+.stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+.stat-value{font-size:17px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.stat-unit{font-size:11px;color:var(--muted)}
+.stat-trend{font-size:10px;margin-top:3px}
+.trend-up{color:var(--accent3)}.trend-ok{color:var(--accent2)}
+.chart-wrap{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:12px}
+.chart-title{font-size:11px;color:var(--muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em}
+#map-legend{position:absolute;bottom:20px;left:12px;z-index:1000;background:rgba(22,27,34,.92);border:1px solid var(--border);border-radius:8px;padding:10px 14px;backdrop-filter:blur(8px)}
+.legend-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);margin-bottom:4px}
+.legend-dot{width:10px;height:10px;border-radius:50%}
+#map-info{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;background:rgba(22,27,34,.95);border:1px solid var(--border);border-radius:10px;padding:14px 18px;min-width:260px;backdrop-filter:blur(8px);display:none}
+#map-info.show{display:block}
+.info-title{font-size:13px;font-weight:700;margin-bottom:10px;color:var(--accent)}
+.info-row{display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px}
+.info-key{color:var(--muted)}.info-val{font-family:'JetBrains Mono',monospace;font-weight:600}
+.info-close{float:right;cursor:pointer;color:var(--muted);margin-left:10px}
+.info-close:hover{color:var(--accent3)}
+.page{display:none;height:100%;overflow-y:auto}
+.page.active{display:block}
+.page-inner{padding:24px;max-width:900px}
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{padding:10px 12px;text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;border-bottom:1px solid var(--border);font-weight:500}
+.data-table td{padding:10px 12px;border-bottom:1px solid var(--border)}
+.data-table tr:hover td{background:var(--hover)}
+.badge{padding:2px 8px;border-radius:10px;font-size:11px}
+.badge-green{background:rgba(63,185,80,.15);color:var(--accent2)}
+.badge-blue{background:rgba(88,166,255,.15);color:var(--accent)}
+.badge-red{background:rgba(247,129,102,.15);color:var(--accent3)}
+.action-btn{padding:4px 10px;border-radius:5px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-size:11px;cursor:pointer;margin-left:4px}
+.action-btn:hover{border-color:var(--accent3);color:var(--accent3)}
+.page-title{font-size:20px;font-weight:700;margin-bottom:6px}
+.page-sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+.card-section{background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:16px;overflow:hidden}
+.card-section-header{padding:14px 16px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600}
+.card-section-body{padding:16px}
+.form-group{margin-bottom:14px}
+.form-label{font-size:12px;color:var(--muted);margin-bottom:5px;display:block}
+.form-input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:inherit}
+.form-input:focus{outline:none;border-color:var(--accent)}
+.btn-primary{padding:8px 20px;background:var(--accent);color:#000;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
+.btn-primary:hover{opacity:.85}
+.overview-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.ov-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
+.ov-icon{font-size:24px;margin-bottom:8px}
+.ov-label{font-size:11px;color:var(--muted);margin-bottom:4px}
+.ov-val{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.ov-unit{font-size:12px;color:var(--muted);margin-left:2px}
+.field-colors-legend{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-top:1px solid var(--border)}
+.fc-chip{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)}
+.fc-dot{width:8px;height:8px;border-radius:50%}
+#login-overlay{position:fixed;inset:0;z-index:9999;display:flex}
+#login-overlay.hidden{display:none}
+
+/* ── 左侧 65% ── */
+.login-left{flex:none;width:65%;position:relative;overflow:hidden;background:#0f1e3a}
+.login-left-canvas{position:absolute;top:0;left:0;width:100%!important;height:100%!important}
+/* 右侧分隔线 */
+.login-left::after{
+  content:'';position:absolute;top:0;right:0;width:1px;height:100%;
+  background:linear-gradient(to bottom,transparent,rgba(96,165,250,.5) 30%,rgba(96,165,250,.5) 70%,transparent);
+  box-shadow:0 0 18px rgba(96,165,250,.3);z-index:20;
+}
+.login-left-content{
+  position:absolute;bottom:0;left:0;right:0;z-index:10;
+  padding:52px 56px;
+  background:linear-gradient(to top,rgba(10,20,50,.95) 0%,rgba(10,20,50,.55) 45%,transparent 100%);
+}
+.login-left-badge{
+  display:inline-flex;align-items:center;gap:7px;
+  background:rgba(96,165,250,.15);border:1px solid rgba(96,165,250,.5);
+  border-radius:20px;padding:5px 16px;font-size:12px;color:#93c5fd;
+  margin-bottom:20px;letter-spacing:.04em;
+}
+.login-left h2{
+  font-size:40px;font-weight:700;line-height:1.2;margin-bottom:14px;
+  color:#fff;letter-spacing:-.02em;
+  text-shadow:0 2px 20px rgba(96,165,250,.3);
+}
+.login-left p{font-size:13px;color:rgba(255,255,255,.75);line-height:1.85;max-width:420px}
+.login-stats{
+  display:flex;gap:40px;margin-top:30px;padding-top:24px;
+  border-top:1px solid rgba(96,165,250,.2);
+}
+.login-stat-val{
+  font-size:28px;font-weight:700;font-family:'JetBrains Mono',monospace;
+  color:#60a5fa;text-shadow:0 0 20px rgba(96,165,250,.5);
+}
+.login-stat-label{font-size:11px;color:rgba(255,255,255,.65);margin-top:4px;letter-spacing:.05em}
+
+/* ── 右侧 35% 毛玻璃 ── */
+.login-right{
+  flex:none;width:35%;
+  background:rgba(10,18,40,.85);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  display:flex;align-items:center;justify-content:center;
+  padding:40px 36px;
+  position:relative;
+}
+.login-right::before{
+  content:'';position:absolute;top:-80px;right:-60px;
+  width:240px;height:240px;border-radius:50%;
+  background:radial-gradient(circle,rgba(96,165,250,.12) 0%,transparent 70%);
+  pointer-events:none;
+}
+.login-right::after{
+  content:'';position:absolute;bottom:-60px;left:-40px;
+  width:180px;height:180px;border-radius:50%;
+  background:radial-gradient(circle,rgba(139,92,246,.10) 0%,transparent 70%);
+  pointer-events:none;
+}
+.login-card{width:100%;max-width:320px;position:relative;z-index:1}
+.login-logo{text-align:center;margin-bottom:28px}
+.login-logo-icon{
+  width:58px;height:58px;margin:0 auto 14px;border-radius:15px;
+  background:linear-gradient(135deg,#065f2e,#0a4a2e);
+  display:flex;align-items:center;justify-content:center;font-size:28px;
+  box-shadow:0 6px 24px rgba(74,222,128,.25),0 0 0 1px rgba(74,222,128,.15);
+}
+.login-logo h1{font-size:22px;font-weight:700;letter-spacing:.06em;color:#e6edf3}
+.login-logo p{color:#4b5563;font-size:11px;margin-top:5px;letter-spacing:.02em}
+.login-tabs{
+  display:flex;background:rgba(0,0,0,.3);border-radius:10px;
+  padding:3px;margin-bottom:22px;border:1px solid rgba(74,222,128,.12);
+}
+.login-tab{flex:1;text-align:center;padding:8px;font-size:13px;border-radius:8px;cursor:pointer;color:#6b7280;transition:all .2s}
+.login-tab.active{
+  background:linear-gradient(135deg,#065f2e,#0a6b3e);
+  color:#fff;font-weight:600;
+  box-shadow:0 2px 10px rgba(74,222,128,.2);
+}
+.login-note{font-size:11px;color:#374151;text-align:center;margin-top:16px}
+.form-label{font-size:12px;color:#6b7280;margin-bottom:6px;display:block;letter-spacing:.02em}
+.form-input{
+  width:100%;background:rgba(0,0,0,.35);
+  border:1px solid rgba(74,222,128,.15);border-radius:8px;
+  padding:10px 14px;color:#e6edf3;font-size:13px;font-family:inherit;
+  transition:border-color .2s,box-shadow .2s;
+}
+.form-input:focus{outline:none;border-color:rgba(74,222,128,.5);box-shadow:0 0 0 3px rgba(74,222,128,.08)}
+.form-input::placeholder{color:#374151}
+.btn-login{
+  width:100%;padding:12px;font-size:14px;font-weight:600;border:none;border-radius:8px;cursor:pointer;
+  background:linear-gradient(135deg,#065f2e 0%,#0a8a3e 50%,#059652 100%);
+  color:#fff;letter-spacing:.06em;
+  box-shadow:0 4px 16px rgba(74,222,128,.25),0 0 0 1px rgba(74,222,128,.1);
+  transition:all .22s;margin-top:6px;
+}
+.btn-login:hover{
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(74,222,128,.35),0 0 0 1px rgba(74,222,128,.2);
+  background:linear-gradient(135deg,#077a38 0%,#0da84c 50%,#06b85f 100%);
+}
+.btn-login:active{transform:translateY(0)}
+@media(max-width:900px){.login-left{display:none}.login-right{width:100%}}
+#toast{position:fixed;top:70px;right:20px;z-index:9998;padding:10px 18px;background:var(--accent2);color:#000;border-radius:8px;font-size:13px;font-weight:600;transform:translateX(140%);transition:transform .3s}
+#toast.show{transform:translateX(0)}
+#loading-mask{position:fixed;inset:0;z-index:9990;background:rgba(13,17,23,.6);display:none;align-items:center;justify-content:center}
+#loading-mask.show{display:flex}
+.spinner{width:36px;height:36px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-overlay">
+  <!-- 左侧动态背景 -->
+  <div class="login-left">
+    <canvas class="login-left-canvas" id="login-canvas"></canvas>
+    <div class="login-left-content">
+      <div class="login-left-badge">🛰️ 精准农业管理平台</div>
+      <h2>农机作业数据<br>处理与分析系统</h2>
+      <p>基于 GPS 轨迹数据，实时监控农机运行状态，<br>智能分析耕深、速度与作业率，助力精准农业管理。</p>
+      <div class="login-stats">
+        <div class="login-stat">
+          <div class="login-stat-val">8</div>
+          <div class="login-stat-label">作业地块</div>
+        </div>
+        <div class="login-stat">
+          <div class="login-stat-val">41K+</div>
+          <div class="login-stat-label">GPS 数据点</div>
+        </div>
+        <div class="login-stat">
+          <div class="login-stat-val">82%</div>
+          <div class="login-stat-label">平均作业率</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- 右侧表单 -->
+  <div class="login-right">
+    <div class="login-card">
+      <div class="login-logo">
+        <div class="login-logo-icon">🌾</div>
+        <h1>FIMS</h1>
+        <p>农机作业数据处理与分析系统</p>
+      </div>
+      <div class="login-tabs">
+        <div class="login-tab active" onclick="switchLoginTab('login')">登录</div>
+        <div class="login-tab" onclick="switchLoginTab('register')">注册</div>
+      </div>
+      <div id="lf-login">
+        <div class="error-msg" id="login-error"></div>
+        <div class="form-group"><label class="form-label">用户名</label><input class="form-input" id="login-user" placeholder="请输入用户名" onkeydown="if(event.key==='Enter')doLogin()"></div>
+        <div class="form-group"><label class="form-label">密码</label><input class="form-input" id="login-pass" type="password" placeholder="请输入密码" onkeydown="if(event.key==='Enter')doLogin()"></div>
+        <button class="btn-login" onclick="doLogin()">登 录</button>
+        <div class="login-note"></div>
+      </div>
+      <div id="lf-register" style="display:none">
+        <div class="error-msg" id="reg-error"></div>
+        <div class="form-group"><label class="form-label">用户名</label><input class="form-input" id="reg-user" placeholder="中文/字母开头，2-20个字符"></div>
+        <div class="form-group"><label class="form-label">邮箱（选填）</label><input class="form-input" id="reg-email" placeholder="请输入邮箱"></div>
+        <div class="form-group"><label class="form-label">密码</label><input class="form-input" id="reg-pass" type="password" placeholder="至少6位密码"></div>
+        <button class="btn-login" onclick="doRegister()">注 册</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="loading-mask"><div class="spinner"></div></div>
+<div id="toast"></div>
+
+<!-- HEADER -->
+<div id="header">
+  <div class="logo">
+    <div class="logo-icon">🌾</div>
+    <div><div class="logo-text">FIMS</div><div class="logo-sub">农机作业数据处理与分析系统</div></div>
+  </div>
+  <div id="header-right">
+    <span id="cur-field-badge" style="font-size:12px;color:var(--muted)"></span>
+    <div class="user-badge">
+      <div class="user-avatar" id="user-avatar">A</div>
+      <span id="user-name" style="font-size:13px">admin</span>
+      <span class="role-tag" id="role-tag">管理员</span>
+    </div>
+    <div class="logout-btn" onclick="doLogout()">退出</div>
+  </div>
+</div>
+
+<!-- BODY -->
+<div id="body">
+  <!-- SIDEBAR -->
+  <div id="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">导航</div>
+      <div class="nav-item active" onclick="switchPage('map')" id="nav-map"><span class="icon">🗺️</span> 地图视图</div>
+      <div class="nav-item" onclick="switchPage('data')" id="nav-data"><span class="icon">📊</span> 数据统计</div>
+      <div class="nav-item" onclick="switchPage('manage')" id="nav-manage" style="display:none"><span class="icon">⚙️</span> 数据管理</div>
+      <div class="nav-item" onclick="switchPage('users')" id="nav-users" style="display:none"><span class="icon">👥</span> 用户管理</div>
+      <div class="nav-item" onclick="switchPage('settings')" id="nav-settings"><span class="icon">🔐</span> 修改密码</div>
+    </div>
+    <div class="sidebar-section" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+      <div class="sidebar-label">地块列表</div>
+      <div class="field-list" id="field-list"><div style="padding:16px;color:var(--muted);font-size:12px">加载中...</div></div>
+      <div id="search-not-found" style="display:none;padding:12px 16px;font-size:12px;color:var(--accent3);text-align:center">
+        ⚠ 未找到匹配地块<br><span style="font-size:11px;color:var(--muted)">请检查编号是否正确</span>
+      </div>
+    </div>
+    <div class="field-colors-legend" id="field-legend"></div>
+  </div>
+
+  <!-- MAIN -->
+  <div id="main">
+    <div id="toolbar">
+      <div class="tool-btn active" id="tb-sat" onclick="toggleLayer('satellite')">🛰️ 遥感影像</div>
+      <div class="tool-btn" id="tb-vec" onclick="toggleLayer('vector')">🗾 矢量地图</div>
+      <div class="tool-sep"></div>
+      <div class="tool-btn" onclick="map&&map.zoomIn()">🔍+ 放大</div>
+      <div class="tool-btn" onclick="map&&map.zoomOut()">🔍- 缩小</div>
+      <div class="tool-btn" onclick="fitAll()">⊡ 全图</div>
+      <div class="tool-btn active" id="tb-pan" onclick="togglePan()">🖐️ 漫游</div>
+      <div class="tool-btn" id="tb-measure" onclick="toggleMeasure()">📏 测距</div>
+      <div id="measure-controls" style="display:none;align-items:center;gap:4px">
+        <div class="tool-btn" onclick="undoMeasurePoint()" title="撤销上一个点">↩ 撤销</div>
+        <div class="tool-btn" style="color:var(--accent3);border-color:var(--accent3)" onclick="endMeasure()" title="完成并清除测距">✕ 清除</div>
+      </div>
+      <div class="tool-sep"></div>
+      <div class="tool-btn" id="tb-working" onclick="toggleWorking()">🔀 工作状态</div>
+      <div id="working-badge" style="display:none;padding:3px 8px;border-radius:5px;font-size:11px;font-weight:600;white-space:nowrap;flex-shrink:0"></div>
+      <div class="tool-search">
+        <input placeholder="🔍 输入地块编号查询..." id="field-search" oninput="searchField(this.value)">
+        <span class="search-clear" id="search-clear" onclick="clearSearch()">✕</span>
+      </div>
+    </div>
+
+    <div id="content">
+      <!-- MAP PAGE -->
+      <div id="page-map" class="page active" style="position:relative;flex:1">
+        <div id="map"></div>
+        <div id="map-legend">
+          <div style="font-size:11px;font-weight:700;color:var(--text);margin-bottom:7px">图例</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#4ade80"></div>作业中</div>
+          <div class="legend-item"><div class="legend-dot" style="background:#f87171"></div>非作业</div>
+        </div>
+        <div id="map-info">
+          <span class="info-close" onclick="closeMapInfo()">✕</span>
+          <div class="info-title" id="info-title">地块信息</div>
+          <div class="info-row"><span class="info-key">数据点数</span><span class="info-val" id="info-pts">-</span></div>
+          <div class="info-row"><span class="info-key">平均速度</span><span class="info-val" id="info-speed">-</span></div>
+          <div class="info-row"><span class="info-key">平均耕深</span><span class="info-val" id="info-depth">-</span></div>
+          <div class="info-row"><span class="info-key">深度标准值</span><span class="info-val" id="info-std">-</span></div>
+          <div class="info-row"><span class="info-key">作业率</span><span class="info-val" id="info-rate">-</span></div>
+          <div class="info-row"><span class="info-key">中心坐标</span><span class="info-val" id="info-center">-</span></div>
+        </div>
+      </div>
+
+      <!-- DATA PAGE -->
+      <div id="page-data" class="page" style="flex:1;overflow-y:auto">
+        <div class="page-inner">
+          <div class="page-title">📊 数据统计</div>
+          <div class="page-sub">所有地块农机作业数据汇总分析</div>
+          <div class="overview-grid" id="overview-grid"></div>
+          <div class="card-section">
+            <div class="card-section-header">各地块耕深对比（标准线 300mm）</div>
+            <div class="card-section-body"><canvas id="depth-chart" height="200"></canvas></div>
+          </div>
+          <div class="card-section">
+            <div class="card-section-header">各地块作业率</div>
+            <div class="card-section-body"><canvas id="rate-chart" height="180"></canvas></div>
+          </div>
+          <div class="card-section">
+            <div class="card-section-header">地块详细数据</div>
+            <div class="card-section-body" style="padding:0">
+              <table class="data-table">
+                <thead><tr><th>地块</th><th>数据点</th><th>平均速度</th><th>平均耕深</th><th>标准值</th><th>偏差</th><th>作业率</th><th>状态</th></tr></thead>
+                <tbody id="data-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MANAGE PAGE -->
+      <div id="page-manage" class="page" style="flex:1;overflow-y:auto">
+        <div class="page-inner">
+          <div class="page-title">⚙️ 数据管理</div>
+          <div class="page-sub">导入/删除地块轨迹数据（仅管理员）</div>
+          <div class="card-section">
+            <div class="card-section-header">导入地块数据</div>
+            <div class="card-section-body">
+              <div class="form-group"><label class="form-label">地块名称（如：15）</label><input class="form-input" id="import-name" placeholder="请输入地块名称" style="max-width:200px"></div>
+              <div class="form-group"><label class="form-label">上传文件（.xlsx / .csv）</label><input type="file" class="form-input" id="import-file" accept=".xlsx,.csv" style="max-width:320px"></div>
+              <button class="btn-primary" onclick="doImport()">📥 导入数据</button>
+            </div>
+          </div>
+          <div class="card-section">
+            <div class="card-section-header">地块数据列表</div>
+            <div class="card-section-body" style="padding:0">
+              <table class="data-table">
+                <thead><tr><th>地块名称</th><th>数据点</th><th>平均速度</th><th>作业率</th><th>操作</th></tr></thead>
+                <tbody id="manage-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USERS PAGE -->
+      <div id="page-users" class="page" style="flex:1;overflow-y:auto">
+        <div class="page-inner">
+          <div class="page-title">👥 用户管理</div>
+          <div class="page-sub">查看和管理系统用户（仅管理员）</div>
+          <div class="card-section">
+            <div class="card-section-header">用户列表 <span id="user-count" style="font-size:11px;color:var(--muted)"></span></div>
+            <div class="card-section-body" style="padding:0">
+              <table class="data-table">
+                <thead><tr><th>序号</th><th>用户名</th><th>角色</th><th>注册时间</th><th>状态</th><th>操作（升降级 / 删除）</th></tr></thead>
+                <tbody id="users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS PAGE -->
+      <div id="page-settings" class="page" style="flex:1;overflow-y:auto">
+        <div class="page-inner">
+          <div class="page-title">🔐 修改密码</div>
+          <div class="page-sub">更改您的账户密码</div>
+          <div class="card-section" style="max-width:440px">
+            <div class="card-section-header">账户安全</div>
+            <div class="card-section-body">
+              <div class="error-msg" id="pwd-error"></div>
+              <div class="form-group"><label class="form-label">当前密码</label><input class="form-input" id="pwd-old" type="password" placeholder="请输入当前密码"></div>
+              <div class="form-group"><label class="form-label">新密码</label><input class="form-input" id="pwd-new" type="password" placeholder="至少6位"></div>
+              <div class="form-group"><label class="form-label">确认新密码</label><input class="form-input" id="pwd-confirm" type="password" placeholder="再次输入新密码"></div>
+              <button class="btn-primary" onclick="changePassword()">确认修改</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT PANEL -->
+      <div id="right-panel" style="display:none">
+        <div class="rp-header">
+          <span id="rp-title">地块属性</span>
+          <span class="rp-close" onclick="closeRightPanel()">✕</span>
+        </div>
+        <div class="rp-tabs">
+          <div class="rp-tab active" onclick="rpTab('info')">属性</div>
+          <div class="rp-tab" onclick="rpTab('chart')">图表</div>
+        </div>
+        <div class="rp-content" id="rp-info-content" style="padding:10px">
+          <div class="stat-grid" id="rp-stats"></div>
+          <div class="chart-wrap" style="margin-bottom:0">
+            <div class="chart-title">耕深对比（mm）</div>
+            <div style="position:relative;height:90px">
+              <canvas id="rp-depth-bar"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="rp-content" id="rp-chart-content" style="display:none">
+          <div style="font-size:11px;color:var(--muted);margin-bottom:8px;line-height:1.6">
+            📈 <b style="color:var(--text)">速度时序图</b><br>
+            横轴：采样时间序号（前→后）<br>
+            纵轴：行驶速度（km/h）<br>
+            <span style="color:var(--accent)">鼠标悬停可查看具体数值</span>
+          </div>
+          <div class="chart-wrap" style="margin-bottom:8px">
+            <div class="chart-title">速度分布（km/h）</div>
+            <div style="position:relative;height:150px"><canvas id="rp-speed-chart"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══ 全局错误捕获（防白屏）══
+window.addEventListener('error', function(e) {
+  console.error('全局错误:', e.message);
+  const mask = document.getElementById('loading-mask');
+  if(mask) mask.classList.remove('show');
+});
+window.addEventListener('unhandledrejection', function(e) {
+  console.error('未处理的Promise错误:', e.reason);
+  const mask = document.getElementById('loading-mask');
+  if(mask) mask.classList.remove('show');
+  e.preventDefault();
+});
+
+// ══ API ══
+const API = {
+  async post(url, data) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=>ctrl.abort(), 15000);
+    try {
+      const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':getCookie('csrftoken')}, credentials:'include', body:JSON.stringify(data), signal:ctrl.signal});
+      clearTimeout(timer);
+      return r.json();
+    } catch(e) { clearTimeout(timer); loading(false); throw e; }
+  },
+  async get(url) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(()=>ctrl.abort(), 15000);
+    try {
+      const r = await fetch(url, {credentials:'include', signal:ctrl.signal});
+      clearTimeout(timer);
+      return r.json();
+    } catch(e) { clearTimeout(timer); loading(false); throw e; }
+  },
+  async delete(url) {
+    const r = await fetch(url, {method:'DELETE', headers:{'X-CSRFToken':getCookie('csrftoken')}, credentials:'include'});
+    return r.json();
+  },
+  async postForm(url, fd) {
+    const r = await fetch(url, {method:'POST', headers:{'X-CSRFToken':getCookie('csrftoken')}, credentials:'include', body:fd});
+    return r.json();
+  }
+};
+function getCookie(n) { const v = document.cookie.match('(^|;) ?'+n+'=([^;]*)(;|$)'); return v?v[2]:''; }
+function loading(show) {
+  try {
+    const mask = document.getElementById('loading-mask');
+    if(mask) mask.classList.toggle('show', show);
+    // 超过8秒自动关闭，防止永久遮罩
+    if(show) {
+      clearTimeout(window._loadingTimer);
+      window._loadingTimer = setTimeout(()=>{
+        if(mask) mask.classList.remove('show');
+      }, 8000);
+    } else {
+      clearTimeout(window._loadingTimer);
+    }
+  } catch(e) {}
+}
+let toastTimer;
+function showToast(msg, type='green') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = type==='red'?'var(--accent3)':type==='orange'?'var(--accent4)':'var(--accent2)';
+  t.style.color = type==='red'?'#fff':'#000';
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+// ══ AUTH ══
+let currentUser = null;
+function switchLoginTab(t) {
+  document.querySelectorAll('.login-tab').forEach((el,i)=>el.classList.toggle('active',(i===0&&t==='login')||(i===1&&t==='register')));
+  document.getElementById('lf-login').style.display = t==='login'?'block':'none';
+  document.getElementById('lf-register').style.display = t==='register'?'block':'none';
+}
+async function doLogin() {
+  const username = document.getElementById('login-user').value.trim();
+  const password = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-error');
+  errEl.style.display='none';
+  if(!username||!password){errEl.textContent='请填写用户名和密码';errEl.style.display='block';return;}
+  loading(true);
+  try {
+    const res = await API.post('/api/auth/login/',{username,password});
+    loading(false);
+    if(res.success){
+      currentUser = res.data;
+      document.getElementById('login-overlay').classList.add('hidden');
+      document.getElementById('user-name').textContent = currentUser.username;
+      document.getElementById('user-avatar').textContent = currentUser.username[0].toUpperCase();
+      document.getElementById('role-tag').textContent = currentUser.role==='admin'?'管理员':'用户';
+      if(currentUser.role==='admin'){
+        document.getElementById('nav-manage').style.display='flex';
+        document.getElementById('nav-users').style.display='flex';
+      }
+      initApp();
+    } else {
+      errEl.textContent = res.msg||'登录失败';
+      errEl.style.display='block';
+    }
+  } catch(e) {
+    loading(false);
+    errEl.textContent = '网络错误，请确认服务器已启动';
+    errEl.style.display='block';
+  }
+}
+async function doRegister() {
+  const username = document.getElementById('reg-user').value.trim();
+  const email    = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-pass').value;
+  const errEl    = document.getElementById('reg-error');
+  errEl.style.display='none';
+
+  // 用户名验证：必须包含中文或字母，不能纯数字，2-20位
+  if(!username) { errEl.textContent='请填写用户名'; errEl.style.display='block'; return; }
+  if(username.length < 2 || username.length > 20) {
+    errEl.textContent='用户名长度为2-20个字符'; errEl.style.display='block'; return;
+  }
+  if(/^\d+$/.test(username)) {
+    errEl.textContent='用户名不能为纯数字，请包含中文或字母'; errEl.style.display='block'; return;
+  }
+  if(!/^[一-龥a-zA-Z0-9_]+$/.test(username)) {
+    errEl.textContent='用户名只能包含中文、字母、数字和下划线'; errEl.style.display='block'; return;
+  }
+
+  loading(true);
+  const res = await API.post('/api/auth/register/',{username,email,password});
+  loading(false);
+  if(res.success){showToast('注册成功，请登录');switchLoginTab('login');document.getElementById('login-user').value=username;}
+  else{errEl.textContent=res.msg;errEl.style.display='block';}
+}
+async function doLogout() {
+  await API.post('/api/auth/logout/',{});
+  currentUser=null;
+  document.getElementById('login-overlay').classList.remove('hidden');
+  document.getElementById('login-error').style.display='none';
+  document.getElementById('login-user').value='';
+  document.getElementById('login-pass').value='';
+}
+async function changePassword() {
+  const old_password=document.getElementById('pwd-old').value;
+  const new_password=document.getElementById('pwd-new').value;
+  const confirm_password=document.getElementById('pwd-confirm').value;
+  const errEl=document.getElementById('pwd-error');
+  errEl.style.display='none';
+  loading(true);
+  const res=await API.post('/api/auth/change-password/',{old_password,new_password,confirm_password});
+  loading(false);
+  if(res.success){showToast('密码修改成功！');document.getElementById('pwd-old').value='';document.getElementById('pwd-new').value='';document.getElementById('pwd-confirm').value='';}
+  else{errEl.textContent=res.msg;errEl.style.display='block';}
+}
+
+// ══ MAP ══
+const COLOR_LIST=['#60a5fa','#34d399','#f59e0b','#a78bfa','#fb923c','#f472b6','#38bdf8','#4ade80','#e879f9','#facc15'];
+let map, layerGroups={}, satelliteLayer, vectorLayer, activeLayer='satellite';
+let measuring=false, measurePoints=[], measureLine=null, measureMarkers=[];
+let showWorking=null, allFieldsData=[], fieldColorMap={};
+let rpBarChart=null, rpSpeedChart=null, depthChart=null, rateChart=null;
+
+function initMap() {
+  map = L.map('map',{zoomControl:false}).setView([47.05,131.47],10);
+
+  // 卫星图：优先 ArcGIS，加载失败自动切 Google 备用
+  satelliteLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri | © Google'});
+  const googleSat = L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{maxZoom:20,attribution:'© Google',subdomains:'0123'});
+  // 监听瓦片加载错误，超过5块失败就切到 Google 卫星
+  let _esriErrCount=0;
+  satelliteLayer.on('tileerror', ()=>{
+    _esriErrCount++;
+    if(_esriErrCount>=5 && activeLayer==='satellite'){
+      satelliteLayer.remove();
+      googleSat.addTo(map);
+      satelliteLayer = googleSat;
+      _esriErrCount=0;
+      showToast('已自动切换至 Google 卫星图源','orange');
+    }
+  });
+
+  vectorLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'OSM'});
+  satelliteLayer.addTo(map);
+  map.on('click', e=>{ if(measuring) addMeasurePoint(e.latlng); });
+}
+
+async function loadFieldList() {
+  try {
+    const res = await API.get('/api/fields/');
+    if(!res.success){showToast('加载地块失败: '+res.msg,'red');return;}
+    allFieldsData = res.data;
+    // 分配颜色
+    allFieldsData.forEach((f,i)=>{ fieldColorMap[f.trackid]=COLOR_LIST[i%COLOR_LIST.length]; });
+    buildFieldList(allFieldsData);
+    buildLegend(allFieldsData);
+  } catch(e) {
+    showToast('网络错误，无法加载地块列表','red');
+  }
+}
+
+function buildFieldList(fields) {
+  const el = document.getElementById('field-list');
+  if(!fields.length){el.innerHTML='<div style="padding:16px;color:var(--muted);font-size:12px">暂无地块数据</div>';return;}
+  el.innerHTML = fields.map(f=>{
+    const color = fieldColorMap[f.trackid]||'#888';
+    const rate  = parseFloat(f.working_rate).toFixed(1);
+    return `<div class="field-item" id="fi-${f.trackid}" onclick="selectField(${f.trackid})">
+      <div class="field-dot" style="background:${color}"></div>
+      <div class="field-info">
+        <div class="field-name">地块 ${f.field_name||f.trackid}</div>
+        <div class="field-pts">${parseInt(f.total_points).toLocaleString()} 数据点</div>
+      </div>
+      <div class="field-rate" style="color:${parseFloat(rate)>=85?'var(--accent2)':'var(--accent4)'}">${rate}%</div>
+    </div>`;
+  }).join('');
+}
+
+function buildLegend(fields) {
+  document.getElementById('field-legend').innerHTML = fields.map(f=>{
+    const c = fieldColorMap[f.trackid]||'#888';
+    return `<div class="fc-chip"><div class="fc-dot" style="background:${c}"></div>地块${f.field_name||f.trackid}</div>`;
+  }).join('');
+}
+
+async function selectField(trackid) {
+  document.querySelectorAll('.field-item').forEach(el=>el.classList.remove('active'));
+  const fi = document.getElementById('fi-'+trackid);
+  if(fi) fi.classList.add('active');
+
+  loading(true);
+  try {
+    const res = await API.get(`/api/fields/${trackid}/points/`);
+    loading(false);
+    if(!res.success){showToast('加载失败: '+res.msg,'red');return;}
+    const d = res.data;
+    // 缓存轨迹数据，供工作状态切换时直接刷新使用
+    if(!window._fieldCache) window._fieldCache = {};
+    window._fieldCache[trackid] = d;
+    const label = d.field_name||trackid;
+    document.getElementById('cur-field-badge').textContent = '当前: 地块 '+label;
+
+    // 清旧图层
+    if(layerGroups[trackid]) layerGroups[trackid].remove();
+    layerGroups[trackid] = L.layerGroup().addTo(map);
+
+    // 渲染轨迹点
+    (d.points||[]).forEach(p=>{
+      const working = p[2]===1;
+      if(showWorking!==null && working!==showWorking) return;
+      const c = working?'#4ade80':'#f87171';
+      L.circleMarker([p[1],p[0]],{radius:3,color:c,fillColor:c,fillOpacity:.85,weight:0}).addTo(layerGroups[trackid]);
+    });
+
+    // 飞到中心
+    if(d.center && (d.center[0]||d.center[1])){
+      map.flyTo([d.center[1],d.center[0]],15,{duration:1.2});
+    }
+
+    // 地图信息框
+    document.getElementById('map-info').classList.add('show');
+    document.getElementById('info-title').textContent = '地块 '+label;
+    document.getElementById('info-pts').textContent   = parseInt(d.total).toLocaleString();
+    document.getElementById('info-speed').textContent = d.speed_avg+' km/h';
+    document.getElementById('info-depth').textContent = d.depth_avg+' mm';
+    document.getElementById('info-std').textContent   = d.depth_std+' mm';
+    document.getElementById('info-rate').textContent  = d.working_rate+' %';
+    document.getElementById('info-center').textContent = d.center
+      ? parseFloat(d.center[1]).toFixed(4)+', '+parseFloat(d.center[0]).toFixed(4) : '-';
+
+    // 右侧面板
+    document.getElementById('right-panel').style.display='flex';
+    document.getElementById('rp-title').textContent = '地块 '+label+' 属性';
+    currentVelocities = d.velocities||[];
+    // 切回属性tab
+    rpTab('info');
+    renderRightPanel(d);
+  } catch(e) {
+    loading(false);
+    showToast('加载数据时发生错误','red');
+  }
+}
+
+function renderRightPanel(d) {
+  const dev = (parseFloat(d.depth_avg)-parseFloat(d.depth_std)).toFixed(0);
+  const devStr = (dev>0?'+':'')+dev+' mm';
+  const devClass = Math.abs(dev)<50?'trend-ok':'trend-up';
+
+  // ── 属性面板：紧凑行列式 ──
+  document.getElementById('rp-stats').innerHTML = `
+    <div class="stat-card" style="padding:8px">
+      <div class="stat-label" style="font-size:9px">📍 数据点</div>
+      <div class="stat-value" style="font-size:14px">${parseInt(d.total).toLocaleString()}<span class="stat-unit" style="font-size:10px"> 个</span></div>
+    </div>
+    <div class="stat-card" style="padding:8px">
+      <div class="stat-label" style="font-size:9px">🚜 平均速度</div>
+      <div class="stat-value" style="font-size:14px">${d.speed_avg}<span class="stat-unit" style="font-size:10px"> km/h</span></div>
+    </div>
+    <div class="stat-card" style="padding:8px">
+      <div class="stat-label" style="font-size:9px">📏 平均耕深</div>
+      <div class="stat-value" style="font-size:14px">${d.depth_avg}<span class="stat-unit" style="font-size:10px"> mm</span></div>
+      <div class="stat-trend ${devClass}" style="font-size:9px">${devStr}</div>
+    </div>
+    <div class="stat-card" style="padding:8px">
+      <div class="stat-label" style="font-size:9px">✅ 作业率</div>
+      <div class="stat-value" style="font-size:14px">${d.working_rate}<span class="stat-unit" style="font-size:10px"> %</span></div>
+    </div>`;
+
+  // ── 耕深对比柱状图（限制高度）──
+  if(rpBarChart) rpBarChart.destroy();
+  const depthCtx = document.getElementById('rp-depth-bar').getContext('2d');
+  rpBarChart = new Chart(depthCtx, {
+    type:'bar',
+    data:{
+      labels:['平均耕深(mm)','标准深度(mm)'],
+      datasets:[{
+        data:[d.depth_avg, d.depth_std],
+        backgroundColor:['rgba(88,166,255,.8)','rgba(63,185,80,.6)'],
+        borderRadius:5
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          callbacks:{
+            label: ctx => ` ${ctx.parsed.y} mm`
+          }
+        }
+      },
+      scales:{
+        y:{ticks:{color:'#8b949e',font:{size:10}},grid:{color:'#21262d'}},
+        x:{ticks:{color:'#c9d1d9',font:{size:11}},grid:{display:false}}
+      }
+    }
+  });
+}
+
+function rpTab(t) {
+  document.querySelectorAll('.rp-tab').forEach((el,i)=>el.classList.toggle('active',(i===0&&t==='info')||(i===1&&t==='chart')));
+  document.getElementById('rp-info-content').style.display  = t==='info'?'block':'none';
+  document.getElementById('rp-chart-content').style.display = t==='chart'?'block':'none';
+  // 切到图表tab时渲染速度图
+  if(t==='chart' && currentVelocities && currentVelocities.length>0) {
+    setTimeout(()=>renderSpeedChart(currentVelocities), 80);
+  }
+}
+
+let currentVelocities = [];
+function renderSpeedChart(vels) {
+  if(rpSpeedChart) { rpSpeedChart.destroy(); rpSpeedChart=null; }
+  const canvas = document.getElementById('rp-speed-chart');
+  if(!canvas || !vels || vels.length===0) return;
+  // 生成横轴标签：每10个点显示一个序号
+  const labels = vels.map((_,i) => (i+1) % Math.max(1,Math.floor(vels.length/8))===0 ? String(i+1) : '');
+  rpSpeedChart = new Chart(canvas.getContext('2d'), {
+    type:'line',
+    data:{
+      labels: vels.map((_,i)=>i+1),
+      datasets:[{
+        label:'速度(km/h)',
+        data: vels,
+        borderColor:'#58a6ff',
+        backgroundColor:'rgba(88,166,255,.12)',
+        borderWidth:1.5,
+        pointRadius:0,
+        pointHoverRadius:5,
+        pointHoverBackgroundColor:'#58a6ff',
+        fill:true,
+        tension:.3
+      }]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'rgba(22,27,34,.95)',
+          titleColor:'#8b949e',
+          bodyColor:'#e6edf3',
+          borderColor:'#30363d',
+          borderWidth:1,
+          padding:8,
+          callbacks:{
+            title: items => '采样点 #'+items[0].label,
+            label: ctx => '  速度：'+ctx.parsed.y.toFixed(2)+' km/h'
+          }
+        }
+      },
+      scales:{
+        y:{
+          min:0,
+          title:{display:true, text:'速度 (km/h)', color:'#8b949e', font:{size:10}},
+          ticks:{color:'#8b949e', font:{size:10}},
+          grid:{color:'#21262d'}
+        },
+        x:{
+          title:{display:true, text:'采样序号（时间顺序）', color:'#8b949e', font:{size:10}},
+          ticks:{
+            color:'#8b949e', font:{size:9},
+            maxTicksLimit:8,
+            callback:(val,i)=> (i+1)
+          },
+          grid:{display:false}
+        }
+      }
+    }
+  });
+}
+function closeRightPanel() {
+  document.getElementById('right-panel').style.display='none';
+}
+function closeMapInfo() {
+  document.getElementById('map-info').classList.remove('show');
+}
+
+// 地图控件
+function toggleLayer(type) {
+  if(type===activeLayer) return;
+  activeLayer=type;
+  type==='satellite'?(vectorLayer.remove(),satelliteLayer.addTo(map)):(satelliteLayer.remove(),vectorLayer.addTo(map));
+  document.getElementById('tb-sat').classList.toggle('active',type==='satellite');
+  document.getElementById('tb-vec').classList.toggle('active',type==='vector');
+}
+function fitAll() {
+  map.flyTo([47.05,131.47],10,{duration:1});
+  document.querySelectorAll('.field-item').forEach(el=>el.classList.remove('active'));
+  closeMapInfo();
+  closeRightPanel();
+  document.getElementById('cur-field-badge').textContent='';
+}
+function togglePan() {
+  if(measuring){ endMeasure(); }
+  showToast('漫游模式：拖动地图浏览');
+}
+function toggleMeasure() {
+  measuring=!measuring;
+  document.getElementById('tb-measure').classList.toggle('active',measuring);
+  document.getElementById('tb-pan').classList.toggle('active',!measuring);
+  document.getElementById('measure-controls').style.display = measuring ? 'flex' : 'none';
+  if(measuring){
+    showToast('点击地图添加测距点，可撤销或清除');
+  } else {
+    clearMeasure();
+  }
+}
+function endMeasure() {
+  measuring=false;
+  document.getElementById('tb-measure').classList.remove('active');
+  document.getElementById('tb-pan').classList.add('active');
+  document.getElementById('measure-controls').style.display='none';
+  clearMeasure();
+}
+function addMeasurePoint(latlng) {
+  measurePoints.push(latlng);
+  const marker = L.circleMarker(latlng,{radius:5,color:'#58a6ff',fillColor:'#58a6ff',fillOpacity:1,weight:2}).addTo(map);
+  measureMarkers.push(marker);
+  if(measurePoints.length>=2){
+    if(measureLine) measureLine.remove();
+    measureLine=L.polyline(measurePoints,{color:'#58a6ff',weight:2,dashArray:'6,4'}).addTo(map);
+    let total=0;
+    for(let i=1;i<measurePoints.length;i++) total+=measurePoints[i-1].distanceTo(measurePoints[i]);
+    showToast('距离：'+(total>1000?(total/1000).toFixed(2)+' km':total.toFixed(0)+' m'),'orange');
+  } else {
+    showToast('已标记第 1 个点，继续点击添加','orange');
+  }
+}
+function undoMeasurePoint() {
+  if(!measurePoints.length){ showToast('没有可撤销的点','red'); return; }
+  measurePoints.pop();
+  const last = measureMarkers.pop();
+  if(last) last.remove();
+  if(measureLine){ measureLine.remove(); measureLine=null; }
+  if(measurePoints.length>=2){
+    measureLine=L.polyline(measurePoints,{color:'#58a6ff',weight:2,dashArray:'6,4'}).addTo(map);
+    let total=0;
+    for(let i=1;i<measurePoints.length;i++) total+=measurePoints[i-1].distanceTo(measurePoints[i]);
+    showToast('撤销成功，当前距离：'+(total>1000?(total/1000).toFixed(2)+' km':total.toFixed(0)+' m'),'orange');
+  } else {
+    showToast('已撤销，剩余 '+measurePoints.length+' 个点','orange');
+  }
+}
+function clearMeasure() {
+  measurePoints=[]; measureMarkers.forEach(m=>m.remove()); measureMarkers=[];
+  if(measureLine){measureLine.remove();measureLine=null;}
+}
+function toggleWorking() {
+  if(showWorking===null) showWorking=true;
+  else if(showWorking===true) showWorking=false;
+  else showWorking=null;
+  const labels = {null:'全部显示', true:'仅显示作业中', false:'仅显示非作业'};
+  const badgeColors = {null:'', true:'rgba(63,185,80,.85)', false:'rgba(247,129,102,.85)'};
+  const textColors  = {null:'', true:'#000', false:'#fff'};
+  const badge = document.getElementById('working-badge');
+  const btn   = document.getElementById('tb-working');
+  if(showWorking===null){
+    badge.style.display='none';
+    btn.classList.remove('active');
+  } else {
+    badge.style.display='inline-block';
+    badge.textContent = labels[showWorking];
+    badge.style.background = badgeColors[showWorking];
+    badge.style.color = textColors[showWorking];
+    btn.classList.add('active');
+  }
+  showToast(labels[showWorking]);
+  // 自动刷新当前已选地块的轨迹显示
+  const activeItem = document.querySelector('.field-item.active');
+  if(activeItem){
+    const trackid = activeItem.id.replace('fi-','');
+    refreshCurrentFieldDots(parseInt(trackid));
+  }
+}
+
+function refreshCurrentFieldDots(trackid) {
+  // 重新渲染当前地块的点，不重新请求数据，用缓存
+  if(!window._fieldCache || !window._fieldCache[trackid]) return;
+  const d = window._fieldCache[trackid];
+  if(layerGroups[trackid]) layerGroups[trackid].remove();
+  layerGroups[trackid] = L.layerGroup().addTo(map);
+  (d.points||[]).forEach(p=>{
+    const working = p[2]===1;
+    if(showWorking!==null && working!==showWorking) return;
+    const c = working?'#4ade80':'#f87171';
+    L.circleMarker([p[1],p[0]],{radius:3,color:c,fillColor:c,fillOpacity:.85,weight:0}).addTo(layerGroups[trackid]);
+  });
+}
+
+// 搜索
+function searchField(val) {
+  const v = val.trim();
+  document.getElementById('search-clear').style.display = v ? 'inline' : 'none';
+  const notFoundEl = document.getElementById('search-not-found');
+
+  if(!v) {
+    // 清空搜索：恢复全部列表
+    document.querySelectorAll('.field-item').forEach(el => el.style.display = 'flex');
+    notFoundEl.style.display = 'none';
+    return;
+  }
+
+  // 精确匹配 field_name（如"9"匹配地块9，"12"匹配地块12）
+  const found = allFieldsData.find(f => String(f.field_name) === v);
+
+  if(found) {
+    // 找到了：只高亮显示这一个，其余隐藏
+    document.querySelectorAll('.field-item').forEach(el => {
+      const id = el.id.replace('fi-','');
+      el.style.display = (String(found.trackid) === id) ? 'flex' : 'none';
+    });
+    notFoundEl.style.display = 'none';
+    selectField(found.trackid);
+  } else {
+    // 没找到：显示提示，列表显示模糊匹配结果供参考
+    let visibleCount = 0;
+    document.querySelectorAll('.field-item').forEach(el => {
+      const fn = el.querySelector('.field-name').textContent.replace('地块 ','');
+      const show = fn.startsWith(v);
+      el.style.display = show ? 'flex' : 'none';
+      if(show) visibleCount++;
+    });
+    if(visibleCount === 0) {
+      document.querySelectorAll('.field-item').forEach(el => el.style.display = 'none');
+    }
+    notFoundEl.style.display = 'block';
+    showToast('未找到地块"' + v + '"，请输入准确编号', 'red');
+  }
+}
+function clearSearch() {
+  document.getElementById('field-search').value='';
+  document.getElementById('search-clear').style.display='none';
+  document.querySelectorAll('.field-item').forEach(el=>el.style.display='flex');
+}
+
+// ══ PAGES ══
+function switchPage(page) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  document.getElementById('nav-'+page).classList.add('active');
+  if(page==='map') setTimeout(()=>map&&map.invalidateSize(),50);
+  if(page==='data') buildDataPage();
+  if(page==='manage') buildManagePage();
+  if(page==='users') buildUsersPage();
+}
+
+async function buildDataPage() {
+  const res = await API.get('/api/fields/');
+  if(!res.success) return;
+  const fields = res.data;
+  const total    = fields.reduce((s,f)=>s+f.total_points,0);
+  const avgDepth = fields.reduce((s,f)=>s+parseFloat(f.depth_avg),0)/fields.length;
+  const avgRate  = fields.reduce((s,f)=>s+parseFloat(f.working_rate),0)/fields.length;
+  const avgSpeed = fields.reduce((s,f)=>s+parseFloat(f.speed_avg),0)/fields.length;
+  document.getElementById('overview-grid').innerHTML=`
+    <div class="ov-card"><div class="ov-icon">📍</div><div class="ov-label">总数据点</div><div class="ov-val">${parseInt(total).toLocaleString()}</div></div>
+    <div class="ov-card"><div class="ov-icon">🔧</div><div class="ov-label">地块总数</div><div class="ov-val">${fields.length}<span class="ov-unit">块</span></div></div>
+    <div class="ov-card"><div class="ov-icon">📏</div><div class="ov-label">平均耕深</div><div class="ov-val">${avgDepth.toFixed(0)}<span class="ov-unit">mm</span></div></div>
+    <div class="ov-card"><div class="ov-icon">⚡</div><div class="ov-label">综合作业率</div><div class="ov-val">${avgRate.toFixed(1)}<span class="ov-unit">%</span></div></div>`;
+
+  const labels = fields.map(f=>'地块'+(f.field_name||f.trackid));
+  const colors = fields.map(f=>fieldColorMap[f.trackid]||'#888');
+
+  if(depthChart) depthChart.destroy();
+  depthChart = new Chart(document.getElementById('depth-chart').getContext('2d'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'平均耕深(mm)',data:fields.map(f=>parseFloat(f.depth_avg).toFixed(0)),backgroundColor:colors,borderRadius:4},
+      {label:'标准值',data:fields.map(()=>300),type:'line',borderColor:'rgba(255,255,255,.4)',borderWidth:2,borderDash:[5,4],pointRadius:0,fill:false}
+    ]},
+    options:{responsive:true,plugins:{legend:{labels:{color:'#8b949e',font:{size:11}}}},
+      scales:{y:{ticks:{color:'#8b949e'},grid:{color:'#21262d'}},x:{ticks:{color:'#8b949e'},grid:{display:false}}}}
+  });
+
+  if(rateChart) rateChart.destroy();
+  rateChart = new Chart(document.getElementById('rate-chart').getContext('2d'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'作业率(%)',data:fields.map(f=>parseFloat(f.working_rate).toFixed(1)),
+      backgroundColor:fields.map(f=>parseFloat(f.working_rate)>=85?'rgba(63,185,80,.7)':'rgba(255,166,87,.7)'),borderRadius:4}]},
+    options:{responsive:true,plugins:{legend:{labels:{color:'#8b949e',font:{size:11}}}},
+      scales:{y:{min:0,max:100,ticks:{color:'#8b949e'},grid:{color:'#21262d'}},x:{ticks:{color:'#8b949e'},grid:{display:false}}}}
+  });
+
+  document.getElementById('data-tbody').innerHTML=fields.map((f,i)=>{
+    const dev=(parseFloat(f.depth_avg)-parseFloat(f.depth_std||300)).toFixed(0);
+    const rate=parseFloat(f.working_rate);
+    return `<tr>
+      <td><span style="color:${colors[i]};font-weight:700">地块 ${f.field_name||f.trackid}</span></td>
+      <td>${parseInt(f.total_points).toLocaleString()}</td>
+      <td>${parseFloat(f.speed_avg).toFixed(1)} km/h</td>
+      <td>${parseFloat(f.depth_avg).toFixed(0)} mm</td>
+      <td>${f.depth_std||300} mm</td>
+      <td style="color:${Math.abs(dev)>50?'var(--accent3)':'var(--accent2)'}">${(dev>0?'+':'')+dev} mm</td>
+      <td>${rate.toFixed(1)}%</td>
+      <td><span class="badge ${rate>=85?'badge-green':rate>=70?'badge-blue':'badge-red'}">${rate>=85?'优良':rate>=70?'正常':'偏低'}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+async function buildManagePage() {
+  const res = await API.get('/api/fields/');
+  if(!res.success) return;
+  document.getElementById('manage-tbody').innerHTML=res.data.map(f=>`<tr>
+    <td><strong>地块 ${f.field_name||f.trackid}</strong></td>
+    <td>${parseInt(f.total_points).toLocaleString()}</td>
+    <td>${parseFloat(f.speed_avg).toFixed(1)} km/h</td>
+    <td>${parseFloat(f.working_rate).toFixed(1)}%</td>
+    <td><button class="action-btn" onclick="deleteField(${f.trackid},'${f.field_name||f.trackid}')">🗑 删除</button></td>
+  </tr>`).join('');
+}
+
+async function doImport() {
+  const name = document.getElementById('import-name').value.trim();
+  const file = document.getElementById('import-file').files[0];
+  if(!name){showToast('请填写地块名称','red');return;}
+  if(!file){showToast('请选择文件','red');return;}
+  const fd=new FormData(); fd.append('field_name',name); fd.append('file',file);
+  loading(true);
+  const res=await API.postForm('/api/admin/fields/import/',fd);
+  loading(false);
+  if(res.success){showToast(res.msg);document.getElementById('import-name').value='';document.getElementById('import-file').value='';buildManagePage();loadFieldList();}
+  else showToast(res.msg,'red');
+}
+
+async function deleteField(trackid, name) {
+  if(!confirm(`确定删除地块"${name}"的全部数据？此操作不可撤销！`)) return;
+  loading(true);
+  const res=await API.delete(`/api/admin/fields/${trackid}/delete/`);
+  loading(false);
+  if(res.success){showToast(res.msg);buildManagePage();loadFieldList();}
+  else showToast(res.msg,'red');
+}
+
+async function buildUsersPage() {
+  const res=await API.get('/api/admin/users/');
+  if(!res.success) return;
+  document.getElementById('user-count').textContent=res.data.length+' 个用户';
+  document.getElementById('users-tbody').innerHTML=res.data.map((u,i)=>`<tr>
+    <td>${i+1}</td>
+    <td><strong>${u.username}</strong></td>
+    <td><span class="badge ${u.role==='admin'?'badge-blue':'badge-green'}">${u.role==='admin'?'管理员':'用户'}</span></td>
+    <td>${u.date_joined||'-'}</td>
+    <td><span class="badge badge-green">${u.is_active?'活跃':'禁用'}</span></td>
+    <td>${u.username!==currentUser.username
+      ? `<button class="action-btn" style="color:${u.role==='admin'?'var(--accent4)':'var(--accent2)'};border-color:${u.role==='admin'?'var(--accent4)':'var(--accent2)'}"
+           onclick="toggleRole(${u.id},'${u.username}','${u.role}')">
+           ${u.role==='admin'?'⬇ 降为用户':'⬆ 升为管理员'}
+         </button>
+         <button class="action-btn" onclick="deleteUser(${u.id},'${u.username}')">🗑 删除</button>`
+      : '<span style="color:var(--muted);font-size:11px">当前用户</span>'
+    }</td>
+  </tr>`).join('');
+}
+
+async function toggleRole(userId, username, currentRole) {
+  const action = currentRole==='admin' ? '降级为普通用户' : '升级为管理员';
+  if(!confirm(`确定将用户"${username}"${action}？`)) return;
+  loading(true);
+  const res = await API.post(`/api/admin/users/${userId}/toggle-role/`, {});
+  loading(false);
+  if(res.success) {
+    showToast(res.msg);
+    buildUsersPage();
+  } else {
+    showToast(res.msg, 'red');
+  }
+}
+
+async function deleteUser(userId, username) {
+  if(!confirm(`确定删除用户"${username}"？`)) return;
+  loading(true);
+  const res=await API.delete(`/api/admin/users/${userId}/delete/`);
+  loading(false);
+  if(res.success){showToast(res.msg);buildUsersPage();}
+  else showToast(res.msg,'red');
+}
+
+// ══ INIT ══
+async function initApp() {
+  initMap();
+  await loadFieldList();
+}
+
+// ══ 登录页左侧动态背景（绿色农业风格）══
+function initLoginCanvas() {
+  const canvas = document.getElementById('login-canvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const parent = canvas.parentElement;
+  let W = 0, H = 0;
+
+  function resize() {
+    W = canvas.width  = parent.clientWidth  || window.innerWidth*.65;
+    H = canvas.height = parent.clientHeight || window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  // 星点粒子（蓝+紫两色）
+  const dots = Array.from({length:200}, ()=>({
+    x:Math.random()*W, y:Math.random()*H,
+    vx:(Math.random()-.5)*.3, vy:(Math.random()-.5)*.2,
+    r:Math.random()*1.6+.4,
+    a:Math.random()*.7+.25,
+    c:Math.random()>.4 ? '96,165,250' : '139,92,246',
+  }));
+
+  // 农机轨迹线（从四面八方分散）
+  class Track {
+    constructor(startY) {
+      this.startY = startY != null ? startY : null;
+      this.init();
+    }
+    init() {
+      this.pts = [];
+      this.x = Math.random()*W;
+      this.y = this.startY != null ? this.startY : -20;
+      // 轨迹方向：主要向下，带小角度偏移模拟农机行进
+      this.angle = Math.PI*.5 + (Math.random()-.5)*.3;
+      this.speed = Math.random()*1.0+.6;
+      this.maxLen = Math.floor(Math.random()*100+60);
+      this.alpha  = Math.random()*.55+.2;
+      this.color  = Math.random()>.45 ? '96,165,250' : '34,211,238';
+      this.width  = Math.random()*.8+.5;
+    }
+    update() {
+      this.x += Math.cos(this.angle)*this.speed;
+      this.y += Math.sin(this.angle)*this.speed + .25;
+      this.pts.push({x:this.x, y:this.y});
+      if(this.pts.length > this.maxLen) this.pts.shift();
+      if(this.y > H+40) { this.startY=null; this.init(); }
+    }
+    draw() {
+      if(this.pts.length < 2) return;
+      for(let i=1;i<this.pts.length;i++){
+        const ratio = i/this.pts.length;
+        ctx.beginPath();
+        ctx.moveTo(this.pts[i-1].x, this.pts[i-1].y);
+        ctx.lineTo(this.pts[i].x,   this.pts[i].y);
+        ctx.strokeStyle = `rgba(${this.color},${ratio*this.alpha})`;
+        ctx.lineWidth   = this.width * ratio;
+        ctx.stroke();
+      }
+      // 头部光点
+      const lp = this.pts[this.pts.length-1];
+      ctx.beginPath(); ctx.arc(lp.x,lp.y,2,0,Math.PI*2);
+      ctx.fillStyle=`rgba(${this.color},${this.alpha*1.4})`; ctx.fill();
+      // 光晕
+      const g=ctx.createRadialGradient(lp.x,lp.y,0,lp.x,lp.y,10);
+      g.addColorStop(0,`rgba(${this.color},${this.alpha*.5})`);
+      g.addColorStop(1,'rgba(0,0,0,0)');
+      ctx.beginPath(); ctx.arc(lp.x,lp.y,10,0,Math.PI*2);
+      ctx.fillStyle=g; ctx.fill();
+    }
+  }
+
+  // 初始化时把轨迹分散到画面各处（不全在顶部）
+  const tracks = Array.from({length:50}, (_,i)=>{
+    const t = new Track(Math.random()*H);
+    return t;
+  });
+
+  // 网格（农田感）
+  function drawGrid() {
+    ctx.lineWidth = .3;
+    for(let x=0;x<W;x+=90){
+      ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H);
+      ctx.strokeStyle='rgba(96,165,250,0.10)'; ctx.stroke();
+    }
+    for(let y=0;y<H;y+=90){
+      ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y);
+      ctx.strokeStyle='rgba(139,92,246,0.07)'; ctx.stroke();
+    }
+  }
+
+  // 粒子连线
+  function drawLinks() {
+    for(let i=0;i<dots.length;i++){
+      for(let j=i+1;j<dots.length;j++){
+        const dx=dots[i].x-dots[j].x, dy=dots[i].y-dots[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d<110){
+          ctx.beginPath();
+          ctx.moveTo(dots[i].x,dots[i].y); ctx.lineTo(dots[j].x,dots[j].y);
+          ctx.strokeStyle=`rgba(96,165,250,${(1-d/110)*.15})`;
+          ctx.lineWidth=.4; ctx.stroke();
+        }
+      }
+    }
+  }
+
+  // 角落光晕装饰
+  function drawGlow() {
+    // 左上角
+    const g1=ctx.createRadialGradient(0,0,0,0,0,W*.45);
+    g1.addColorStop(0,'rgba(96,165,250,0.16)');
+    g1.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g1; ctx.fillRect(0,0,W,H);
+    // 右下角
+    const g2=ctx.createRadialGradient(W,H,0,W,H,W*.4);
+    g2.addColorStop(0,'rgba(139,92,246,0.12)');
+    g2.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g2; ctx.fillRect(0,0,W,H);
+  }
+
+  function animate() {
+    // 背景渐变 — 深蓝色调
+    const bg=ctx.createLinearGradient(0,0,W,H);
+    bg.addColorStop(0,'#0f1e3a');
+    bg.addColorStop(.5,'#111f3e');
+    bg.addColorStop(1,'#0d1b38');
+    ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+    drawGrid();
+    drawGlow();
+    dots.forEach(d=>{
+      d.x+=d.vx; d.y+=d.vy;
+      if(d.x<0)d.x=W; if(d.x>W)d.x=0;
+      if(d.y<0)d.y=H; if(d.y>H)d.y=0;
+      ctx.beginPath(); ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(${d.c},${d.a})`; ctx.fill();
+    });
+    drawLinks();
+    tracks.forEach(t=>{t.update();t.draw();});
+    requestAnimationFrame(animate);
+  }
+  animate();
+}
+setTimeout(initLoginCanvas, 50);
+
+// 检查登录状态（刷新页面保持登录）
+(async function checkLogin() {
+  try {
+    const res = await API.get('/api/auth/current-user/');
+    if(res && res.success){
+      currentUser = res.data;
+      document.getElementById('login-overlay').classList.add('hidden');
+      document.getElementById('user-name').textContent = currentUser.username;
+      document.getElementById('user-avatar').textContent = currentUser.username[0].toUpperCase();
+      document.getElementById('role-tag').textContent = currentUser.role==='admin'?'管理员':'用户';
+      if(currentUser.role==='admin'){
+        document.getElementById('nav-manage').style.display='flex';
+        document.getElementById('nav-users').style.display='flex';
+      }
+      initApp();
+    }
+    // 未登录：保持登录界面显示，不做任何跳转
+  } catch(e) {
+    // 网络错误：保持登录界面，不白屏
+    console.log('自动登录检查失败，请手动登录');
+  }
+})();
+</script>
+</body>
+</html>
