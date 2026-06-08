@@ -32,3 +32,6 @@ urlpatterns = [
     path('api/admin/users/<int:user_id>/delete/',         views.api_delete_user,  name='api_delete_user'),
     path('api/admin/users/<int:user_id>/toggle-role/',    views.api_toggle_role,  name='api_toggle_role'),
 ]
+
+"""
+"""
