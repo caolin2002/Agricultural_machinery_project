@@ -102,6 +102,8 @@ body{background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direc
 .btn-primary{padding:8px 20px;background:var(--accent);color:#000;border:none;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer}
 .btn-primary:hover{opacity:.85}
 .overview-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:1100px){.overview-grid{grid-template-columns:repeat(2,1fr)}.analytics-grid{grid-template-columns:1fr}}
 .ov-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:16px}
 .ov-icon{font-size:24px;margin-bottom:8px}
 .ov-label{font-size:11px;color:var(--muted);margin-bottom:4px}
@@ -365,7 +367,8 @@ body{background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direc
           <div class="info-row"><span class="info-key">平均速度</span><span class="info-val" id="info-speed">-</span></div>
           <div class="info-row"><span class="info-key">平均耕深</span><span class="info-val" id="info-depth">-</span></div>
           <div class="info-row"><span class="info-key">深度标准值</span><span class="info-val" id="info-std">-</span></div>
-          <div class="info-row"><span class="info-key">作业率</span><span class="info-val" id="info-rate">-</span></div>
+          <div class="info-row"><span class="info-key">耕深合格率</span><span class="info-val" id="info-pass-rate">-</span></div>
+          <div class="info-row"><span class="info-key">时间利用率</span><span class="info-val" id="info-rate">-</span></div>
           <div class="info-row"><span class="info-key">中心坐标</span><span class="info-val" id="info-center">-</span></div>
         </div>
       </div>
@@ -374,21 +377,23 @@ body{background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direc
       <div id="page-data" class="page" style="flex:1;overflow-y:auto">
         <div class="page-inner">
           <div class="page-title">📊 数据统计</div>
-          <div class="page-sub">所有地块农机作业数据汇总分析</div>
+          <div class="page-sub">模块一：作业量统计分析 · 模块二：作业效率统计分析</div>
           <div class="overview-grid" id="overview-grid"></div>
-          <div class="card-section">
-            <div class="card-section-header">各地块耕深对比（标准线 300mm）</div>
-            <div class="card-section-body"><canvas id="depth-chart" height="200"></canvas></div>
+          <div class="analytics-grid">
+            <div class="card-section" style="margin-bottom:0">
+              <div class="card-section-header">模块一 · 各地块作业行程与面积</div>
+              <div class="card-section-body"><canvas id="quantity-chart" height="210"></canvas></div>
+            </div>
+            <div class="card-section" style="margin-bottom:0">
+              <div class="card-section-header">模块二 · 各地块作业效率</div>
+              <div class="card-section-body"><canvas id="efficiency-chart" height="210"></canvas></div>
+            </div>
           </div>
           <div class="card-section">
-            <div class="card-section-header">各地块作业率</div>
-            <div class="card-section-body"><canvas id="rate-chart" height="180"></canvas></div>
-          </div>
-          <div class="card-section">
-            <div class="card-section-header">地块详细数据</div>
-            <div class="card-section-body" style="padding:0">
+            <div class="card-section-header">模块一、模块二详细指标</div>
+            <div class="card-section-body" style="padding:0;overflow-x:auto">
               <table class="data-table">
-                <thead><tr><th>地块</th><th>数据点</th><th>平均速度</th><th>平均耕深</th><th>标准值</th><th>偏差</th><th>作业率</th><th>状态</th></tr></thead>
+                <thead><tr><th>地块</th><th>总时长</th><th>总行程</th><th>作业面积</th><th>平均作业速度</th><th>耕深合格率</th><th>生产率</th><th>时间利用率</th></tr></thead>
                 <tbody id="data-tbody"></tbody>
               </table>
             </div>
@@ -413,7 +418,7 @@ body{background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direc
             <div class="card-section-header">地块数据列表</div>
             <div class="card-section-body" style="padding:0">
               <table class="data-table">
-                <thead><tr><th>地块名称</th><th>数据点</th><th>平均速度</th><th>作业率</th><th>操作</th></tr></thead>
+                <thead><tr><th>地块名称</th><th>数据点</th><th>平均作业速度</th><th>耕深合格率</th><th>时间利用率</th><th>操作</th></tr></thead>
                 <tbody id="manage-tbody"></tbody>
               </table>
             </div>
@@ -651,7 +656,7 @@ const COLOR_LIST=['#60a5fa','#34d399','#f59e0b','#a78bfa','#fb923c','#f472b6','#
 let map, layerGroups={}, satelliteLayer, vectorLayer, activeLayer='satellite';
 let measuring=false, measurePoints=[], measureLine=null, measureMarkers=[];
 let showWorking=null, allFieldsData=[], fieldColorMap={};
-let rpBarChart=null, rpSpeedChart=null, depthChart=null, rateChart=null;
+let rpBarChart=null, rpSpeedChart=null, quantityChart=null, efficiencyChart=null;
 
 function initMap() {
   map = L.map('map',{zoomControl:false}).setView([47.05,131.47],10);
@@ -756,6 +761,7 @@ async function selectField(trackid) {
     document.getElementById('info-speed').textContent = d.speed_avg+' km/h';
     document.getElementById('info-depth').textContent = d.depth_avg+' mm';
     document.getElementById('info-std').textContent   = d.depth_std+' mm';
+    document.getElementById('info-pass-rate').textContent = d.depth_pass_rate+' %';
     document.getElementById('info-rate').textContent  = d.working_rate+' %';
     document.getElementById('info-center').textContent = d.center
       ? parseFloat(d.center[1]).toFixed(4)+', '+parseFloat(d.center[0]).toFixed(4) : '-';
@@ -794,8 +800,20 @@ function renderRightPanel(d) {
       <div class="stat-trend ${devClass}" style="font-size:9px">${devStr}</div>
     </div>
     <div class="stat-card" style="padding:8px">
-      <div class="stat-label" style="font-size:9px">✅ 作业率</div>
-      <div class="stat-value" style="font-size:14px">${d.working_rate}<span class="stat-unit" style="font-size:10px"> %</span></div>
+      <div class="stat-label" style="font-size:9px">✅ 耕深合格率</div>
+      <div class="stat-value" style="font-size:14px">${d.depth_pass_rate}<span class="stat-unit" style="font-size:10px"> %</span></div>
+    </div>
+    <div class="stat-card" style="padding:8px">
+      <div class="stat-label" style="font-size:9px">⏱️ 作业总时长</div>
+      <div class="stat-value" style="font-size:14px">${d.total_duration_h}<span class="stat-unit" style="font-size:10px"> h</span></div>
+    </div>
+    <div class="stat-card" style="padding:8px">
+      <div class="stat-label" style="font-size:9px">🌾 作业面积</div>
+      <div class="stat-value" style="font-size:14px">${d.work_area_mu}<span class="stat-unit" style="font-size:10px"> 亩</span></div>
+    </div>
+    <div class="stat-card" style="padding:8px">
+      <div class="stat-label" style="font-size:9px">⚙️ 时间利用率</div>
+      <div class="stat-value" style="font-size:14px">${d.time_utilization}<span class="stat-unit" style="font-size:10px"> %</span></div>
     </div>`;
 
   // ── 耕深对比柱状图（限制高度）──
@@ -1083,51 +1101,59 @@ async function buildDataPage() {
   const res = await API.get('/api/fields/');
   if(!res.success) return;
   const fields = res.data;
-  const total    = fields.reduce((s,f)=>s+f.total_points,0);
-  const avgDepth = fields.reduce((s,f)=>s+parseFloat(f.depth_avg),0)/fields.length;
-  const avgRate  = fields.reduce((s,f)=>s+parseFloat(f.working_rate),0)/fields.length;
-  const avgSpeed = fields.reduce((s,f)=>s+parseFloat(f.speed_avg),0)/fields.length;
+  if(!fields.length){
+    document.getElementById('overview-grid').innerHTML='<div class="page-sub">暂无可统计的地块数据</div>';
+    document.getElementById('data-tbody').innerHTML='';
+    return;
+  }
+  const sum = key => fields.reduce((s,f)=>s+(parseFloat(f[key])||0),0);
+  const avg = key => sum(key)/fields.length;
   document.getElementById('overview-grid').innerHTML=`
-    <div class="ov-card"><div class="ov-icon">📍</div><div class="ov-label">总数据点</div><div class="ov-val">${parseInt(total).toLocaleString()}</div></div>
-    <div class="ov-card"><div class="ov-icon">🔧</div><div class="ov-label">地块总数</div><div class="ov-val">${fields.length}<span class="ov-unit">块</span></div></div>
-    <div class="ov-card"><div class="ov-icon">📏</div><div class="ov-label">平均耕深</div><div class="ov-val">${avgDepth.toFixed(0)}<span class="ov-unit">mm</span></div></div>
-    <div class="ov-card"><div class="ov-icon">⚡</div><div class="ov-label">综合作业率</div><div class="ov-val">${avgRate.toFixed(1)}<span class="ov-unit">%</span></div></div>`;
+    <div class="ov-card"><div class="ov-icon">⏱️</div><div class="ov-label">累计作业总时长</div><div class="ov-val">${sum('total_duration_h').toFixed(2)}<span class="ov-unit">h</span></div></div>
+    <div class="ov-card"><div class="ov-icon">🛣️</div><div class="ov-label">累计作业总行程</div><div class="ov-val">${sum('total_distance_km').toFixed(2)}<span class="ov-unit">km</span></div></div>
+    <div class="ov-card"><div class="ov-icon">🌾</div><div class="ov-label">累计作业面积</div><div class="ov-val">${sum('work_area_mu').toFixed(2)}<span class="ov-unit">亩</span></div></div>
+    <div class="ov-card"><div class="ov-icon">🚜</div><div class="ov-label">平均作业速度</div><div class="ov-val">${avg('avg_work_speed_kmh').toFixed(2)}<span class="ov-unit">km/h</span></div></div>
+    <div class="ov-card"><div class="ov-icon">✅</div><div class="ov-label">平均耕深合格率</div><div class="ov-val">${avg('depth_pass_rate').toFixed(1)}<span class="ov-unit">%</span></div></div>
+    <div class="ov-card"><div class="ov-icon">📈</div><div class="ov-label">平均生产率</div><div class="ov-val">${avg('productivity_mu_h').toFixed(2)}<span class="ov-unit">亩/h</span></div></div>
+    <div class="ov-card"><div class="ov-icon">⚙️</div><div class="ov-label">平均时间利用率</div><div class="ov-val">${avg('time_utilization').toFixed(1)}<span class="ov-unit">%</span></div></div>
+    <div class="ov-card"><div class="ov-icon">🧭</div><div class="ov-label">统计地块</div><div class="ov-val">${fields.length}<span class="ov-unit">块</span></div></div>`;
 
   const labels = fields.map(f=>'地块'+(f.field_name||f.trackid));
   const colors = fields.map(f=>fieldColorMap[f.trackid]||'#888');
 
-  if(depthChart) depthChart.destroy();
-  depthChart = new Chart(document.getElementById('depth-chart').getContext('2d'),{
+  if(quantityChart) quantityChart.destroy();
+  quantityChart = new Chart(document.getElementById('quantity-chart').getContext('2d'),{
     type:'bar',
     data:{labels,datasets:[
-      {label:'平均耕深(mm)',data:fields.map(f=>parseFloat(f.depth_avg).toFixed(0)),backgroundColor:colors,borderRadius:4},
-      {label:'标准值',data:fields.map(()=>300),type:'line',borderColor:'rgba(255,255,255,.4)',borderWidth:2,borderDash:[5,4],pointRadius:0,fill:false}
+      {label:'总行程(km)',data:fields.map(f=>parseFloat(f.total_distance_km).toFixed(2)),backgroundColor:colors,borderRadius:4,yAxisID:'y'},
+      {label:'作业面积(亩)',data:fields.map(f=>parseFloat(f.work_area_mu).toFixed(2)),backgroundColor:'rgba(63,185,80,.55)',borderRadius:4,yAxisID:'y1'}
     ]},
     options:{responsive:true,plugins:{legend:{labels:{color:'#8b949e',font:{size:11}}}},
-      scales:{y:{ticks:{color:'#8b949e'},grid:{color:'#21262d'}},x:{ticks:{color:'#8b949e'},grid:{display:false}}}}
+      scales:{y:{position:'left',ticks:{color:'#8b949e'},grid:{color:'#21262d'},title:{display:true,text:'km',color:'#8b949e'}},y1:{position:'right',ticks:{color:'#8b949e'},grid:{drawOnChartArea:false},title:{display:true,text:'亩',color:'#8b949e'}},x:{ticks:{color:'#8b949e'},grid:{display:false}}}}
   });
 
-  if(rateChart) rateChart.destroy();
-  rateChart = new Chart(document.getElementById('rate-chart').getContext('2d'),{
+  if(efficiencyChart) efficiencyChart.destroy();
+  efficiencyChart = new Chart(document.getElementById('efficiency-chart').getContext('2d'),{
     type:'bar',
-    data:{labels,datasets:[{label:'作业率(%)',data:fields.map(f=>parseFloat(f.working_rate).toFixed(1)),
-      backgroundColor:fields.map(f=>parseFloat(f.working_rate)>=85?'rgba(63,185,80,.7)':'rgba(255,166,87,.7)'),borderRadius:4}]},
+    data:{labels,datasets:[
+      {label:'耕深合格率(%)',data:fields.map(f=>parseFloat(f.depth_pass_rate).toFixed(1)),backgroundColor:'rgba(88,166,255,.7)',borderRadius:4,yAxisID:'y'},
+      {label:'时间利用率(%)',data:fields.map(f=>parseFloat(f.time_utilization).toFixed(1)),backgroundColor:'rgba(63,185,80,.7)',borderRadius:4,yAxisID:'y'},
+      {label:'生产率(亩/h)',data:fields.map(f=>parseFloat(f.productivity_mu_h).toFixed(2)),type:'line',borderColor:'#ffa657',backgroundColor:'#ffa657',pointRadius:3,yAxisID:'y1'}
+    ]},
     options:{responsive:true,plugins:{legend:{labels:{color:'#8b949e',font:{size:11}}}},
-      scales:{y:{min:0,max:100,ticks:{color:'#8b949e'},grid:{color:'#21262d'}},x:{ticks:{color:'#8b949e'},grid:{display:false}}}}
+      scales:{y:{min:0,max:100,position:'left',ticks:{color:'#8b949e'},grid:{color:'#21262d'},title:{display:true,text:'%',color:'#8b949e'}},y1:{position:'right',beginAtZero:true,ticks:{color:'#8b949e'},grid:{drawOnChartArea:false},title:{display:true,text:'亩/h',color:'#8b949e'}},x:{ticks:{color:'#8b949e'},grid:{display:false}}}}
   });
 
   document.getElementById('data-tbody').innerHTML=fields.map((f,i)=>{
-    const dev=(parseFloat(f.depth_avg)-parseFloat(f.depth_std||300)).toFixed(0);
-    const rate=parseFloat(f.working_rate);
     return `<tr>
       <td><span style="color:${colors[i]};font-weight:700">地块 ${f.field_name||f.trackid}</span></td>
-      <td>${parseInt(f.total_points).toLocaleString()}</td>
-      <td>${parseFloat(f.speed_avg).toFixed(1)} km/h</td>
-      <td>${parseFloat(f.depth_avg).toFixed(0)} mm</td>
-      <td>${f.depth_std||300} mm</td>
-      <td style="color:${Math.abs(dev)>50?'var(--accent3)':'var(--accent2)'}">${(dev>0?'+':'')+dev} mm</td>
-      <td>${rate.toFixed(1)}%</td>
-      <td><span class="badge ${rate>=85?'badge-green':rate>=70?'badge-blue':'badge-red'}">${rate>=85?'优良':rate>=70?'正常':'偏低'}</span></td>
+      <td>${parseFloat(f.total_duration_h).toFixed(2)} h</td>
+      <td>${parseFloat(f.total_distance_km).toFixed(2)} km</td>
+      <td>${parseFloat(f.work_area_mu).toFixed(2)} 亩</td>
+      <td>${parseFloat(f.avg_work_speed_kmh).toFixed(2)} km/h</td>
+      <td>${parseFloat(f.depth_pass_rate).toFixed(1)}%</td>
+      <td>${parseFloat(f.productivity_mu_h).toFixed(2)} 亩/h</td>
+      <td>${parseFloat(f.time_utilization).toFixed(1)}%</td>
     </tr>`;
   }).join('');
 }
@@ -1139,6 +1165,7 @@ async function buildManagePage() {
     <td><strong>地块 ${f.field_name||f.trackid}</strong></td>
     <td>${parseInt(f.total_points).toLocaleString()}</td>
     <td>${parseFloat(f.speed_avg).toFixed(1)} km/h</td>
+    <td>${parseFloat(f.depth_pass_rate).toFixed(1)}%</td>
     <td>${parseFloat(f.working_rate).toFixed(1)}%</td>
     <td><button class="action-btn" onclick="deleteField(${f.trackid},'${f.field_name||f.trackid}')">🗑 删除</button></td>
   </tr>`).join('');

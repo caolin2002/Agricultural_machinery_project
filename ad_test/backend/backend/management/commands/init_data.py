@@ -8,6 +8,8 @@ import pandas as pd
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from backend.models import User, Track, TrackPoint, Work, Rate
+from backend.analytics import calculate_track_metrics
+from backend.views import dataframe_records, normalize_track_dataframe, save_metrics
 
 # ── 修改成你本地的 CSV 文件夹路径 ──
 CSV_DIR = r'E:\Agricultural_machinery_project\单个地块轨迹数据-8个地块\csv'
@@ -62,23 +64,16 @@ class Command(BaseCommand):
                 except Exception:
                     df = pd.read_csv(filepath, encoding='utf-8')
 
-                df = df.rename(columns={
-                    '序列号': 'seq_no', 'GPS时间': 'gpstime',
-                    '经度': 'lon', '纬度': 'lat',
-                    '速度(km/h)': 'velocity', '航向': 'course',
-                    '工作状态': 'workstatus', '幅宽(m)': 'width',
-                    '深度(mm)': 'depth', '深度标准值': 'depthstandard',
-                })
-
-                avg_velocity = float(df['velocity'].mean()) if 'velocity' in df.columns else 0
-                working_pts  = int(df['workstatus'].sum()) if 'workstatus' in df.columns else 0
-                pass_rate    = working_pts / len(df) * 100 if len(df) > 0 else 0
+                df = normalize_track_dataframe(df)
+                metrics = calculate_track_metrics(dataframe_records(df))
                 avg_depth    = float(df['depth'].mean()) if 'depth' in df.columns else 0
 
                 with transaction.atomic():
                     track = Track.objects.create(
                         field_name=field_name,   # ← 保存原始编号 "5","6"...
                         totalpoints=len(df),
+                        starttime=df['gpstime'].iloc[0] if len(df) else None,
+                        endtime=df['gpstime'].iloc[-1] if len(df) else None,
                         width=float(df['width'].mean()) if 'width' in df.columns else 0,
                     )
 
@@ -86,6 +81,7 @@ class Command(BaseCommand):
                     for _, row in df.iterrows():
                         batch.append(TrackPoint(
                             trackid       = track,
+                            gpstime       = row['gpstime'],
                             lon           = float(row['lon']),
                             lat           = float(row['lat']),
                             x             = float(row.get('x', 0)),
@@ -103,18 +99,12 @@ class Command(BaseCommand):
                     if batch:
                         TrackPoint.objects.bulk_create(batch)
 
-                    Work.objects.create(
-                        trackid=track, avgvelocity=avg_velocity,
-                        worktime=0, workarea=0, worklength=0,
-                    )
-                    Rate.objects.create(
-                        trackid=track, passrate=round(pass_rate, 2),
-                        productionrate=0, timerate=0,
-                    )
+                    save_metrics(track, metrics)
 
                 self.stdout.write(self.style.SUCCESS(
                     f'  ✓ 地块{field_name} 完成，{len(df)}条，'
-                    f'平均耕深{avg_depth:.0f}mm，作业率{pass_rate:.1f}%'
+                    f'平均耕深{avg_depth:.0f}mm，'
+                    f'耕深合格率{metrics.depth_pass_rate:.1f}%'
                 ))
             except Exception as e:
                 self.stdout.write(self.style.ERROR(f'  ✗ 地块{field_name} 失败：{e}'))
